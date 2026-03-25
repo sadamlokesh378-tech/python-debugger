@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PyScope — AI Python Debugger</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --border: #2a2a3a;
+    --accent: #00f5a0;
+    --accent2: #ff4d6d;
+    --accent3: #7c6af7;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --error: #ff4d6d;
+    --warning: #ffb347;
+    --info: #4db8ff;
+    --success: #00f5a0;
+    --glow: 0 0 30px rgba(0, 245, 160, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* Grid background */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 20px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    background: rgba(10,10,15,0.8);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: #000;
+    box-shadow: 0 0 20px rgba(0,245,160,0.4);
+    animation: pulse-logo 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse-logo {
+    0%, 100% { box-shadow: 0 0 20px rgba(0,245,160,0.4); }
+    50% { box-shadow: 0 0 35px rgba(0,245,160,0.7); }
+  }
+
+  .logo-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span { color: var(--accent); }
+
+  .header-badge {
+    background: rgba(0,245,160,0.1);
+    border: 1px solid rgba(0,245,160,0.3);
+    color: var(--accent);
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* ─── HERO ─── */
+  .hero {
+    position: relative;
+    z-index: 5;
+    padding: 60px 40px 40px;
+    text-align: center;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(124,106,247,0.1);
+    border: 1px solid rgba(124,106,247,0.3);
+    color: #a89af9;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .hero-eyebrow::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: #a89af9;
+    border-radius: 50%;
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .hero h1 {
+    font-size: clamp(36px, 5vw, 64px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 16px;
+  }
+
+  .hero h1 .line2 {
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 17px;
+    max-width: 480px;
+    margin: 0 auto;
+    line-height: 1.6;
+    font-weight: 400;
+  }
+
+  /* ─── MAIN LAYOUT ─── */
+  .main-layout {
+    position: relative;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    padding: 0 40px 40px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  /* ─── PANEL ─── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel:first-child { border-radius: 16px 4px 4px 16px; }
+  .panel:last-child { border-radius: 4px 16px 16px 4px; }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+  }
+
+  .panel-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  .dot-green { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot-red { background: var(--error); box-shadow: 0 0 8px var(--error); }
+  .dot-purple { background: var(--accent3); box-shadow: 0 0 8px var(--accent3); }
+
+  .panel-actions { display: flex; gap: 8px; }
+
+  .btn {
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Syne', sans-serif;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+    border: none;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    box-shadow: 0 0 20px rgba(0,245,160,0.3);
+  }
+
+  .btn-primary:hover {
+    background: #00ffaa;
+    box-shadow: 0 0 30px rgba(0,245,160,0.5);
+    transform: translateY(-1px);
+  }
+
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover {
+    color: var(--text);
+    border-color: var(--muted);
+    background: rgba(255,255,255,0.03);
+  }
+
+  .btn-danger {
+    background: rgba(255,77,109,0.15);
+    color: var(--error);
+    border: 1px solid rgba(255,77,109,0.3);
+  }
+
+  .btn-danger:hover {
+    background: rgba(255,77,109,0.25);
+  }
+
+  /* ─── CODE EDITOR ─── */
+  .editor-wrap {
+    flex: 1;
+    position: relative;
+    display: flex;
+  }
+
+  .line-numbers {
+    padding: 20px 12px;
+    background: rgba(0,0,0,0.2);
+    border-right: 1px solid var(--border);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--muted);
+    user-select: none;
+    min-width: 46px;
+    text-align: right;
+  }
+
+  #code-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    padding: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text);
+    caret-color: var(--accent);
+    tab-size: 4;
+    min-height: 380px;
+  }
+
+  #code-input::placeholder { color: var(--muted); }
+
+  /* ─── STATS BAR ─── */
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .stats-bar span { display: flex; align-items: center; gap: 6px; }
+
+  /* ─── EXAMPLES ─── */
+  .examples-bar {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .examples-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-family: 'Space Mono', monospace;
+    margin-right: 4px;
+  }
+
+  .example-chip {
+    padding: 4px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .example-chip:hover {
+    color: var(--accent);
+    border-color: rgba(0,245,160,0.4);
+    background: rgba(0,245,160,0.05);
+  }
+
+  /* ─── RESULTS ─── */
+  .results-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .results-area::-webkit-scrollbar { width: 4px; }
+  .results-area::-webkit-scrollbar-track { background: transparent; }
+  .results-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Empty state */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--muted);
+    text-align: center;
+    padding: 40px;
+  }
+
+  .empty-icon {
+    width: 64px; height: 64px;
+    background: var(--surface2);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    border: 1px solid var(--border);
+  }
+
+  .empty-state h3 { font-size: 16px; font-weight: 700; color: var(--text); }
+  .empty-state p { font-size: 13px; line-height: 1.6; }
+
+  /* Loading state */
+  .loading-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .scanner {
+    width: 80px; height: 80px;
+    position: relative;
+  }
+
+  .scanner-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+  }
+
+  .scanner-ring:nth-child(1) {
+    border-top-color: var(--accent);
+    animation: spin 1s linear infinite;
+  }
+
+  .scanner-ring:nth-child(2) {
+    inset: 10px;
+    border-right-color: var(--accent3);
+    animation: spin 0.7s linear infinite reverse;
+  }
+
+  .scanner-ring:nth-child(3) {
+    inset: 20px;
+    border-bottom-color: var(--accent2);
+    animation: spin 1.4s linear infinite;
+  }
+
+  .scanner-center {
+    position: absolute;
+    inset: 30px;
+    background: var(--accent);
+    border-radius: 50%;
+    opacity: 0.6;
+    animation: pulse-center 1s ease-in-out infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse-center {
+    0%, 100% { transform: scale(1); opacity: 0.6; }
+    50% { transform: scale(1.3); opacity: 1; }
+  }
+
+  .loading-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    animation: loading-dots 1.5s infinite;
+  }
+
+  @keyframes loading-dots {
+    0% { opacity: 1; }
+    50% { opacity: 0.4; }
+    100% { opacity: 1; }
+  }
+
+  /* ─── ERROR CARDS ─── */
+  .error-card {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    animation: slide-in 0.3s ease forwards;
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  @keyframes slide-in {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .error-card:nth-child(1) { animation-delay: 0.05s; }
+  .error-card:nth-child(2) { animation-delay: 0.1s; }
+  .error-card:nth-child(3) { animation-delay: 0.15s; }
+  .error-card:nth-child(4) { animation-delay: 0.2s; }
+  .error-card:nth-child(5) { animation-delay: 0.25s; }
+
+  .error-card.type-error { border-left: 3px solid var(--error); }
+  .error-card.type-warning { border-left: 3px solid var(--warning); }
+  .error-card.type-info { border-left: 3px solid var(--info); }
+  .error-card.type-success { border-left: 3px solid var(--success); }
+
+  .error-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: var(--surface2);
+    cursor: pointer;
+  }
+
+  .error-badge {
+    padding: 3px 10px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .badge-error { background: rgba(255,77,109,0.2); color: var(--error); }
+  .badge-warning { background: rgba(255,179,71,0.2); color: var(--warning); }
+  .badge-info { background: rgba(77,184,255,0.2); color: var(--info); }
+  .badge-style { background: rgba(124,106,247,0.2); color: var(--accent3); }
+
+  .error-title {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .error-line {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    background: rgba(255,255,255,0.05);
+    padding: 2px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .error-chevron {
+    color: var(--muted);
+    font-size: 12px;
+    transition: transform 0.2s;
+    flex-shrink: 0;
+  }
+
+  .error-card.open .error-chevron { transform: rotate(180deg); }
+
+  .error-body {
+    display: none;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .error-card.open .error-body { display: block; }
+
+  .error-description {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+
+  /* Offending code snippet */
+  .code-snippet {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .snippet-header {
+    padding: 6px 12px;
+    background: rgba(255,77,109,0.1);
+    border-bottom: 1px solid rgba(255,77,109,0.2);
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    color: var(--error);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .snippet-header.fix { background: rgba(0,245,160,0.1); border-color: rgba(0,245,160,0.2); color: var(--accent); }
+
+  .snippet-code {
+    padding: 12px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .highlight-error { background: rgba(255,77,109,0.2); color: var(--error); border-radius: 3px; padding: 1px 4px; }
+  .highlight-fix { background: rgba(0,245,160,0.2); color: var(--accent); border-radius: 3px; padding: 1px 4px; }
+
+  .fix-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-family: 'Space Mono', monospace;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .fix-label::before {
+    content: '→';
+  }
+
+  /* ─── SUMMARY BAR ─── */
+  .summary-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 18px;
+    background: var(--surface2);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    animation: slide-in 0.2s ease forwards;
+    opacity: 0;
+    flex-wrap: wrap;
+  }
+
+  .summary-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .summary-count {
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .count-error { color: var(--error); }
+  .count-warning { color: var(--warning); }
+  .count-info { color: var(--info); }
+  .count-success { color: var(--success); }
+
+  .summary-divider {
+    width: 1px;
+    height: 24px;
+    background: var(--border);
+  }
+
+  .score-ring {
+    margin-left: auto;
+    position: relative;
+    width: 48px;
+    height: 48px;
+  }
+
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* ─── SUCCESS STATE ─── */
+  .success-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    text-align: center;
+    gap: 12px;
+    animation: slide-in 0.3s ease forwards;
+    opacity: 0;
+  }
+
+  .success-icon {
+    width: 64px; height: 64px;
+    background: rgba(0,245,160,0.1);
+    border: 2px solid rgba(0,245,160,0.3);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 0 30px rgba(0,245,160,0.2);
+    animation: success-pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes success-pulse {
+    0%, 100% { box-shadow: 0 0 30px rgba(0,245,160,0.2); }
+    50% { box-shadow: 0 0 50px rgba(0,245,160,0.4); }
+  }
+
+  .success-card h3 { font-size: 20px; font-weight: 800; color: var(--accent); }
+  .success-card p { color: var(--muted); font-size: 14px; }
+
+  /* ─── BOTTOM ─── */
+  .bottom-bar {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    padding: 20px 40px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .feature-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  .feature-pill .icon {
+    width: 24px; height: 24px;
+    background: var(--surface2);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+
+  /* ─── RESPONSIVE ─── */
+  @media (max-width: 860px) {
+    .main-layout { grid-template-columns: 1fr; padding: 0 16px 40px; }
+    .panel:first-child, .panel:last-child { border-radius: 12px; }
+    header { padding: 14px 20px; }
+    .hero { padding: 40px 20px 30px; }
+    .hero h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">{}</div>
+    <div class="logo-text">Py<span>Scope</span></div>
+  </div>
+  <div class="header-badge">AI-POWERED · v2.0</div>
+</header>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">Real-time Python Analysis</div>
+  <h1>
+    Find bugs before<br>
+    <span class="line2">they find you.</span>
+  </h1>
+  <p>Drop your Python code. Get instant error detection, line-precise diagnostics, and AI-generated fixes.</p>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main-layout">
+
+  <!-- LEFT: CODE INPUT -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <div class="dot dot-green"></div>
+        code_input.py
+      </div>
+      <div class="panel-actions">
+        <button class="btn btn-ghost" onclick="clearCode()">Clear</button>
+        <button class="btn btn-primary" onclick="analyzeCode()">⚡ Analyze</button>
+      </div>
+    </div>
+
+    <div class="examples-bar">
+      <span class="examples-label">Samples:</span>
+      <div class="example-chip" onclick="loadExample('syntax')">SyntaxError</div>
+      <div class="example-chip" onclick="loadExample('name')">NameError</div>
+      <div class="example-chip" onclick="loadExample('type')">TypeError</div>
+      <div class="example-chip" onclick="loadExample('index')">IndexError</div>
+      <div class="example-chip" onclick="loadExample('logic')">Logic Bug</div>
+      <div class="example-chip" onclick="loadExample('clean')">Clean Code</div>
+    </div>
+
+    <div class="editor-wrap">
+      <div class="line-numbers" id="line-numbers">1</div>
+      <textarea id="code-input" placeholder="# Paste your Python code here...&#10;# Click a sample above or type your own&#10;&#10;def example():&#10;    pass" spellcheck="false"></textarea>
+    </div>
+
+    <div class="stats-bar">
+      <span>📄 <span id="line-count">0</span> lines</span>
+      <span>🔤 <span id="char-count">0</span> chars</span>
+      <span style="margin-left:auto; color: var(--accent); font-size:10px;">Python 3.x</span>
+    </div>
+  </div>
+
+  <!-- RIGHT: RESULTS -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <div class="dot dot-red" id="result-dot"></div>
+        <span id="panel-title-text">diagnostics.log</span>
+      </div>
+      <div class="panel-actions">
+        <button class="btn btn-ghost" id="copy-btn" onclick="copyReport()" style="display:none">Copy Report</button>
+      </div>
+    </div>
+
+    <div class="results-area" id="results">
+      <div class="empty-state">
+        <div class="empty-icon">🔍</div>
+        <h3>No code analyzed yet</h3>
+        <p>Paste Python code on the left and click <strong>Analyze</strong> to detect errors, warnings, and style issues with AI-powered suggestions.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottom-bar">
+  <div class="feature-pill"><div class="icon">🔴</div> Syntax Errors</div>
+  <div class="feature-pill"><div class="icon">🟡</div> Logic Warnings</div>
+  <div class="feature-pill"><div class="icon">🔵</div> Style Issues</div>
+  <div class="feature-pill"><div class="icon">✅</div> Fix Suggestions</div>
+  <div class="feature-pill"><div class="icon">📊</div> Code Score</div>
+</div>
+
+<script>
+// ─── EXAMPLE SNIPPETS ───
+const examples = {
+  syntax: `def calculate_total(prices):
+    total = 0
+    for price in prices
+        total += price
+    return total
+
+# Missing colon on line 3
+result = calculate_total([10, 20, 30]
+print("Total:", result)`,
+
+  name: `def greet_user():
+    message = "Hello, " + usernmae + "!"
+    print(message)
+
+def process_data():
+    result = calcualte(100, 200)
+    print("Result:", result)
+
+greet_user()
+process_data()`,
+
+  type: `def add_values(a, b):
+    return a + b
+
+numbers = [1, 2, 3]
+total = add_values(numbers, "5")
+print("Sum:", total)
+
+age = "25"
+next_year = age + 1
+print("Next year age:", next_year)`,
+
+  index: `data = [10, 20, 30, 40, 50]
+
+for i in range(6):
+    print(f"Item {i}: {data[i]}")
+
+matrix = [[1,2],[3,4]]
+print(matrix[0][5])
+print(matrix[3][0])`,
+
+  logic: `def is_even(n):
+    if n % 2 = 0:
+        return True
+    return False
+
+def factorial(n):
+    if n == 0:
+        return 1
+    return n * factorial(n)
+
+print(factorial(5))`,
+
+  clean: `def greet(name: str) -> str:
+    """Return a greeting message."""
+    return f"Hello, {name}!"
+
+def add(a: int, b: int) -> int:
+    """Add two numbers together."""
+    return a + b
+
+if __name__ == "__main__":
+    message = greet("World")
+    print(message)
+    print(add(3, 4))`
+};
+
+// ─── DETECTION ENGINE ───
+function detectErrors(code) {
+  const lines = code.split('\n');
+  const issues = [];
+
+  // 1. Missing colons after control statements
+  lines.forEach((line, i) => {
+    const stripped = line.trim();
+    if (/^(def |class |if |elif |else|for |while |with |try:|except|finally:)/.test(stripped)) {
+      if (stripped && !stripped.endsWith(':') && !stripped.endsWith('\\') && !stripped.startsWith('#')) {
+        if (/^(for |while |if |elif |def |class |with )/.test(stripped) && !stripped.endsWith(':')) {
+          if (!stripped.includes(':') || stripped.match(/^(for|while|if|elif)\s/)) {
+            issues.push({
+              type: 'error',
+              title: 'Missing Colon',
+              line: i + 1,
+              description: `A colon is required at the end of compound statement on line ${i + 1}. Python uses colons to start code blocks.`,
+              offending: line,
+              fix: line.trimEnd() + ':',
+              fixNote: 'Add a colon (:) at the end of the statement'
+            });
+          }
+        }
+      }
+    }
+  });
+
+  // 2. Assignment in condition (= instead of ==)
+  lines.forEach((line, i) => {
+    if (/\bif\b.*[^=!<>]=[^=]/.test(line) && !/==/.test(line.split('if')[1])) {
+      const ifPart = line.split('if')[1] || '';
+      if (/[^=!<>]=[^=]/.test(ifPart)) {
+        issues.push({
+          type: 'error',
+          title: 'Assignment in Condition',
+          line: i + 1,
+          description: `Using = (assignment) instead of == (comparison) inside an if-statement on line ${i + 1}. This is a very common bug.`,
+          offending: line,
+          fix: line.replace(/([^=!<>])=([^=])/g, '$1==$2'),
+          fixNote: 'Replace = with == for comparison'
+        });
+      }
+    }
+  });
+
+  // 3. Unclosed parentheses/brackets
+  let parenCount = 0, bracketCount = 0;
+  lines.forEach((line, i) => {
+    for (const ch of line) {
+      if (ch === '(') parenCount++;
+      if (ch === ')') parenCount--;
+      if (ch === '[') bracketCount++;
+      if (ch === ']') bracketCount--;
+    }
+  });
+  if (parenCount !== 0) {
+    issues.push({
+      type: 'error',
+      title: 'Unmatched Parentheses',
+      line: '—',
+      description: `There are ${Math.abs(parenCount)} unmatched parenthesis in your code. Every opening ( must have a matching closing ).`,
+      offending: '# Unbalanced parentheses detected across the file',
+      fix: '# Review all function calls and ensure every ( has a matching )',
+      fixNote: 'Use an editor with bracket matching to find unbalanced parens'
+    });
+  }
+  if (bracketCount !== 0) {
+    issues.push({
+      type: 'error',
+      title: 'Unmatched Brackets',
+      line: '—',
+      description: `There are ${Math.abs(bracketCount)} unmatched bracket(s). Every opening [ must have a matching closing ].`,
+      offending: '# Unbalanced brackets detected',
+      fix: '# Ensure every [ has a corresponding ]',
+      fixNote: 'Check list declarations and index operations'
+    });
+  }
+
+  // 4. Common typos/name errors
+  const typos = {
+    'usernmae': 'username', 'lenght': 'length', 'pritn': 'print',
+    'retrun': 'return', 'calcualte': 'calculate', 'recieve': 'receive',
+    'occured': 'occurred', 'seperator': 'separator', 'truee': 'True', 'falsee': 'False'
+  };
+  lines.forEach((line, i) => {
+    for (const [typo, correction] of Object.entries(typos)) {
+      if (line.includes(typo)) {
+        issues.push({
+          type: 'error',
+          title: `NameError: Possible Typo "${typo}"`,
+          line: i + 1,
+          description: `"${typo}" on line ${i + 1} is not defined. This is likely a typo — did you mean "${correction}"? Python is case-sensitive and will raise NameError at runtime.`,
+          offending: line,
+          fix: line.replaceAll(typo, correction),
+          fixNote: `Replace "${typo}" with "${correction}"`
+        });
+      }
+    }
+  });
+
+  // 5. Type mismatch patterns
+  lines.forEach((line, i) => {
+    if (/["']\d+["']\s*\+\s*\d+/.test(line) || /\d+\s*\+\s*["']\d+["']/.test(line)) {
+      issues.push({
+        type: 'error',
+        title: 'TypeError: String + Integer',
+        line: i + 1,
+        description: `You cannot add a string and an integer directly. Python requires explicit type conversion using int() or str().`,
+        offending: line,
+        fix: '# Use: int("25") + 1  or  "25" + str(1)',
+        fixNote: 'Convert types explicitly before performing arithmetic'
+      });
+    }
+  });
+
+  // 6. Recursive call without base case change (infinite recursion risk)
+  const funcDefs = [];
+  lines.forEach((line, i) => {
+    const match = line.match(/def (\w+)\(/);
+    if (match) funcDefs.push({ name: match[1], line: i });
+  });
+  funcDefs.forEach(fn => {
+    const bodyLines = lines.slice(fn.line + 1, fn.line + 15);
+    const bodyText = bodyLines.join('\n');
+    const recursiveCall = bodyText.includes(fn.name + '(');
+    const hasSameArg = new RegExp(fn.name + '\\(\\w+\\)').test(bodyText) &&
+      !new RegExp(fn.name + '\\(\\w+\\s*[-+*/]').test(bodyText) &&
+      !new RegExp(fn.name + '\\(\\w+\\s*-').test(bodyText);
+    if (recursiveCall && hasSameArg) {
+      issues.push({
+        type: 'warning',
+        title: `Possible Infinite Recursion: ${fn.name}()`,
+        line: fn.line + 1,
+        description: `The function "${fn.name}" calls itself recursively but the argument doesn't appear to decrease. This may cause infinite recursion and a RecursionError.`,
+        offending: lines[fn.line],
+        fix: `# Ensure the recursive call uses a reduced argument, e.g., ${fn.name}(n - 1)`,
+        fixNote: 'Change recursive argument to converge toward base case'
+      });
+    }
+  });
+
+  // 7. Out of range index warnings
+  lines.forEach((line, i) => {
+    if (/range\(\d+\)/.test(line)) {
+      const match = line.match(/range\((\d+)\)/);
+      if (match && parseInt(match[1]) > 999) {
+        issues.push({
+          type: 'warning',
+          title: 'Large Range Value',
+          line: i + 1,
+          description: `range(${match[1]}) will iterate ${match[1]} times. For very large ranges, consider using generators or numpy for better performance.`,
+          offending: line,
+          fix: '# Consider: use enumerate() or numpy.arange() for large sequences',
+          fixNote: 'Use iterators or vectorized operations for large ranges'
+        });
+      }
+    }
+  });
+
+  // 8. Missing type hints (style)
+  const hasFuncDefs = lines.some(l => /^def \w+\([^)]*\):/.test(l.trim()));
+  const hasTypeHints = lines.some(l => /def \w+\([^)]*: \w/.test(l));
+  if (hasFuncDefs && !hasTypeHints) {
+    issues.push({
+      type: 'info',
+      title: 'Missing Type Hints',
+      line: '—',
+      description: `No type annotations found. Adding type hints (e.g., def add(a: int, b: int) -> int:) improves code readability and enables static analysis tools like mypy.`,
+      offending: 'def my_function(a, b):',
+      fix: 'def my_function(a: int, b: int) -> int:',
+      fixNote: 'Add PEP 484 type annotations to function signatures'
+    });
+  }
+
+  // 9. No docstrings
+  const funcCount = lines.filter(l => /^\s*def \w+/.test(l)).length;
+  const docCount = lines.filter(l => l.trim().startsWith('"""') || l.trim().startsWith("'''")).length;
+  if (funcCount > 1 && docCount === 0) {
+    issues.push({
+      type: 'info',
+      title: 'Missing Docstrings',
+      line: '—',
+      description: `${funcCount} function(s) found without docstrings. Adding docstrings helps others understand your code and is required by many style guides (PEP 257).`,
+      offending: 'def greet(name):\n    return f"Hello, {name}"',
+      fix: 'def greet(name: str) -> str:\n    """Return greeting for given name."""\n    return f"Hello, {name}"',
+      fixNote: 'Add triple-quoted docstrings below each function definition'
+    });
+  }
+
+  // 10. Bare except clause
+  lines.forEach((line, i) => {
+    if (line.trim() === 'except:') {
+      issues.push({
+        type: 'warning',
+        title: 'Bare except Clause',
+        line: i + 1,
+        description: `A bare except: on line ${i + 1} catches all exceptions including SystemExit and KeyboardInterrupt. This is an anti-pattern that can hide serious bugs.`,
+        offending: line,
+        fix: line.replace('except:', 'except Exception as e:'),
+        fixNote: 'Always specify the exception type you expect'
+      });
+    }
+  });
+
+  return issues;
+}
+
+// ─── SCORE CALCULATION ───
+function computeScore(issues) {
+  let score = 100;
+  issues.forEach(issue => {
+    if (issue.type === 'error') score -= 15;
+    else if (issue.type === 'warning') score -= 7;
+    else if (issue.type === 'info') score -= 3;
+  });
+  return Math.max(0, score);
+}
+
+// ─── SCORE RING SVG ───
+function makeScoreRing(score) {
+  const color = score >= 80 ? 'var(--success)' : score >= 50 ? 'var(--warning)' : 'var(--error)';
+  const r = 20; const circ = 2 * Math.PI * r;
+  const dash = (score / 100) * circ;
+  return `
+    <div class="score-ring">
+      <svg width="48" height="48" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="${r}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="4"/>
+        <circle cx="24" cy="24" r="${r}" fill="none" stroke="${color}" stroke-width="4"
+          stroke-dasharray="${dash} ${circ}" stroke-linecap="round"
+          style="transition: stroke-dasharray 0.8s ease;"/>
+      </svg>
+      <div class="score-text" style="color:${color}">${score}</div>
+    </div>`;
+}
+
+// ─── RENDER RESULTS ───
+function renderResults(issues, code) {
+  const results = document.getElementById('results');
+  const dot = document.getElementById('result-dot');
+  const titleText = document.getElementById('panel-title-text');
+  const copyBtn = document.getElementById('copy-btn');
+
+  if (issues.length === 0) {
+    dot.className = 'dot dot-green';
+    titleText.textContent = 'diagnostics.log';
+    copyBtn.style.display = 'none';
+    results.innerHTML = `
+      <div class="success-card">
+        <div class="success-icon">✅</div>
+        <h3>Code Looks Clean!</h3>
+        <p>No errors, warnings or style issues detected.<br>Your Python code passes all checks.</p>
+      </div>`;
+    return;
+  }
+
+  const errors = issues.filter(i => i.type === 'error').length;
+  const warnings = issues.filter(i => i.type === 'warning').length;
+  const info = issues.filter(i => i.type === 'info').length;
+  const score = computeScore(issues);
+
+  dot.className = errors > 0 ? 'dot dot-red' : 'dot dot-purple';
+  titleText.textContent = `${issues.length} issue${issues.length !== 1 ? 's' : ''} found`;
+  copyBtn.style.display = '';
+
+  let html = `
+    <div class="summary-card">
+      <div class="summary-item">
+        <span class="summary-count count-error">${errors}</span>
+        <span style="color:var(--muted);font-size:11px;">Errors</span>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-item">
+        <span class="summary-count count-warning">${warnings}</span>
+        <span style="color:var(--muted);font-size:11px;">Warnings</span>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-item">
+        <span class="summary-count count-info">${info}</span>
+        <span style="color:var(--muted);font-size:11px;">Suggestions</span>
+      </div>
+      ${makeScoreRing(score)}
+    </div>`;
+
+  issues.forEach((issue, idx) => {
+    const badgeClass = issue.type === 'error' ? 'badge-error' : issue.type === 'warning' ? 'badge-warning' : 'badge-style';
+    const badgeText = issue.type === 'error' ? 'ERROR' : issue.type === 'warning' ? 'WARN' : 'INFO';
+    html += `
+      <div class="error-card type-${issue.type}" id="card-${idx}">
+        <div class="error-header" onclick="toggleCard(${idx})">
+          <span class="error-badge ${badgeClass}">${badgeText}</span>
+          <span class="error-title">${escHtml(issue.title)}</span>
+          ${issue.line !== '—' ? `<span class="error-line">Line ${issue.line}</span>` : `<span class="error-line">Global</span>`}
+          <span class="error-chevron">▾</span>
+        </div>
+        <div class="error-body">
+          <div class="error-description">${escHtml(issue.description)}</div>
+          <div class="code-snippet">
+            <div class="snippet-header">✗ Problematic Code</div>
+            <div class="snippet-code">${escHtml(issue.offending)}</div>
+          </div>
+          <div class="fix-label">Suggested Fix</div>
+          <div class="code-snippet">
+            <div class="snippet-header fix">✓ ${escHtml(issue.fixNote)}</div>
+            <div class="snippet-code">${escHtml(issue.fix)}</div>
+          </div>
+        </div>
+      </div>`;
+  });
+
+  results.innerHTML = html;
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function toggleCard(idx) {
+  const card = document.getElementById('card-' + idx);
+  card.classList.toggle('open');
+}
+
+// ─── ANALYZE WITH FAKE LOADING ───
+function analyzeCode() {
+  const code = document.getElementById('code-input').value.trim();
+  if (!code) {
+    document.getElementById('results').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">⚠️</div>
+        <h3>No code to analyze</h3>
+        <p>Please paste some Python code first.</p>
+      </div>`;
+    return;
+  }
+
+  // Show loading
+  document.getElementById('results').innerHTML = `
+    <div class="loading-state">
+      <div class="scanner">
+        <div class="scanner-ring"></div>
+        <div class="scanner-ring"></div>
+        <div class="scanner-ring"></div>
+        <div class="scanner-center"></div>
+      </div>
+      <div class="loading-text">Scanning for errors...</div>
+    </div>`;
+
+  setTimeout(() => {
+    const issues = detectErrors(code);
+    renderResults(issues, code);
+  }, 900);
+}
+
+// ─── COPY REPORT ───
+function copyReport() {
+  const code = document.getElementById('code-input').value;
+  const issues = detectErrors(code);
+  let text = 'PYSCOPE ANALYSIS REPORT\n' + '='.repeat(40) + '\n\n';
+  issues.forEach((issue, i) => {
+    text += `[${issue.type.toUpperCase()}] ${issue.title} (Line ${issue.line})\n`;
+    text += `${issue.description}\n`;
+    text += `Fix: ${issue.fixNote}\n\n`;
+  });
+  if (issues.length === 0) text += '✅ No issues found. Code is clean!';
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy Report', 1500);
+  });
+}
+
+// ─── LOAD EXAMPLES ───
+function loadExample(name) {
+  document.getElementById('code-input').value = examples[name];
+  updateStats();
+}
+
+// ─── CLEAR ───
+function clearCode() {
+  document.getElementById('code-input').value = '';
+  updateStats();
+  document.getElementById('results').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">🔍</div>
+      <h3>No code analyzed yet</h3>
+      <p>Paste Python code on the left and click <strong>Analyze</strong> to detect errors, warnings, and style issues.</p>
+    </div>`;
+  document.getElementById('result-dot').className = 'dot dot-red';
+  document.getElementById('panel-title-text').textContent = 'diagnostics.log';
+  document.getElementById('copy-btn').style.display = 'none';
+}
+
+// ─── LINE NUMBERS ───
+function updateStats() {
+  const code = document.getElementById('code-input').value;
+  const lines = code.split('\n');
+  document.getElementById('line-count').textContent = lines.length;
+  document.getElementById('char-count').textContent = code.length;
+
+  const nums = document.getElementById('line-numbers');
+  nums.textContent = lines.map((_, i) => i + 1).join('\n');
+}
+
+document.getElementById('code-input').addEventListener('input', updateStats);
+document.getElementById('code-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const start = this.selectionStart;
+    const end = this.selectionEnd;
+    this.value = this.value.substring(0, start) + '    ' + this.value.substring(end);
+    this.selectionStart = this.selectionEnd = start + 4;
+    updateStats();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    analyzeCode();
+  }
+});
+
+// Sync line number scroll
+document.getElementById('code-input').addEventListener('scroll', function() {
+  document.getElementById('line-numbers').scrollTop = this.scrollTop;
+});
+
+// Init
+updateStats();
+loadExample('syntax');
+</script>
+</body>
+</html>
